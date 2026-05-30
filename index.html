@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mebidang Quest: Dekarbonisasi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Animasi Transisi */
+        .fade-in { animation: fadeIn 0.6s ease-out forwards; }
+        .slide-up { animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .pop-in { animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        .bounce-soft { animation: bounceSoft 2s infinite ease-in-out; }
+        
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes popIn { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
+        @keyframes bounceSoft { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+        
+        /* Latar Belakang Bersih & Elegan */
+        body {
+            background-color: #f8fafc;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(37, 99, 235, 0.1) 0px, transparent 50%);
+            background-attachment: fixed;
+            color: #334155;
+            font-family: 'Nunito', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 25px 50px -12px rgba(37, 99, 235, 0.25);
+        }
+
+        /* --- Crossword Styles --- */
+        .cw-container { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; max-width: 320px; margin: 0 auto; background: #bfdbfe; padding: 6px; border-radius: 12px; box-shadow: inset 0 2px 6px rgba(37, 99, 235, 0.2);}
+        .cw-cell { aspect-ratio: 1; position: relative; }
+        .cw-input { width: 100%; height: 100%; text-align: center; text-transform: uppercase; font-size: 1.2rem; font-weight: 900; border: none; border-radius: 6px; background: white; color: #1d4ed8; box-shadow: 0 2px 0 #93c5fd; transition: all 0.2s;}
+        .cw-input:focus { outline: none; border: 3px solid #3b82f6; background: #eff6ff; z-index: 10; transform: scale(1.05);}
+        .cw-empty { background: #bfdbfe; border-radius: 6px; }
+        .cw-num { position: absolute; top: 2px; left: 4px; font-size: 0.65rem; font-weight: 800; color: #1d4ed8; z-index: 5; pointer-events: none;}
+
+        /* --- Word Search Styles --- */
+        .ws-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; max-width: 420px; margin: 0 auto;}
+        .ws-cell { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; font-weight: 800; background: #eff6ff; border: 2px solid #bfdbfe; border-radius: 10px; cursor: pointer; user-select: none; transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); color: #1e3a8a; box-shadow: 0 3px 0 #dbeafe;}
+        .ws-cell:hover { transform: translateY(-2px); background: #dbeafe; }
+        .ws-cell.selected { background: #2563eb; color: white; border-color: #1d4ed8; box-shadow: 0 0 0 transparent; transform: translateY(2px) scale(0.95);}
+
+        /* --- Maze Styles --- */
+        .maze-grid { 
+            display: grid; 
+            grid-template-columns: repeat(10, 1fr); 
+            gap: 0; 
+            max-width: 380px; 
+            margin: 0 auto; 
+            background: #ffffff; 
+            border: 5px solid #1e3a8a; 
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .maze-cell { 
+            aspect-ratio: 1; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 1.5rem; 
+            background: #ffffff;
+            position: relative;
+        }
+        .wall-top { border-top: 3px solid #1e3a8a; }
+        .wall-right { border-right: 3px solid #1e3a8a; }
+        .wall-bottom { border-bottom: 3px solid #1e3a8a; }
+        .wall-left { border-left: 3px solid #1e3a8a; }
+        
+        .maze-start { background-color: #dbeafe; }
+        .maze-end { background-color: #dcfce7; }
+
+        /* Modal Overlay */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(30, 58, 138, 0.7);
+            backdrop-filter: blur(6px);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+
+        .btn-choice { box-shadow: 0 4px 0 #cbd5e1; transition: all 0.1s; }
+        .btn-choice:active { transform: translateY(4px); box-shadow: 0 0 0 #cbd5e1; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 md:p-6">
+
+    <div class="glass-panel rounded-[2rem] w-full max-w-5xl overflow-hidden flex flex-col md:flex-row relative z-10 min-h-[650px]">
+        
+        <!-- Sisi Kiri (Status & Info - Tema Biru Sedikit Muda) -->
+        <div class="w-full md:w-1/3 bg-gradient-to-br from-blue-500 to-blue-700 p-8 text-white flex flex-col relative overflow-hidden hidden md:flex border-r border-blue-200/20">
+            <!-- Dekorasi Bubbly Kiri -->
+            <div class="absolute top-0 left-0 w-full h-full bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCI+PGNpcmNsZSBjeD0iMiIgY3k9IjIiIHI9IjEiIGZpbGw9InJnYmEoMjU1LDI1NSwyNTUsMC4xNSkiLz48L3N2Zz4=')]"></div>
+            <div class="absolute -top-10 -right-10 w-48 h-48 bg-blue-400 rounded-full blur-3xl opacity-50 mix-blend-screen"></div>
+            <div class="absolute -bottom-20 -left-10 w-56 h-56 bg-indigo-400 rounded-full blur-3xl opacity-40 mix-blend-screen"></div>
+            
+            <div class="relative z-10">
+                <div class="inline-flex items-center justify-center p-3 bg-white/20 rounded-2xl backdrop-blur-md mb-4 border border-white/30 shadow-lg bounce-soft">
+                    <span class="text-3xl">🚌</span>
+                </div>
+                <h1 class="text-4xl font-black tracking-tight mb-2 text-white drop-shadow-md">MEBIDANG<br>QUEST</h1>
+                <div class="h-2 w-20 bg-yellow-400 rounded-full mb-6 mt-2 shadow-sm"></div>
+                <p class="text-sm text-blue-50 leading-relaxed font-semibold">Berdasarkan laporan jurnalistik mendalam: "Langkah Besar BRT Mebidang untuk Menyelamatkan Udara Medan."</p>
+            </div>
+            
+            <!-- KARTU TARGET LINGKUNGAN -->
+            <div id="mission-target-card" class="mt-8 relative z-10 bg-white/10 p-5 rounded-2xl border border-white/30 backdrop-blur-md fade-in shadow-lg">
+                <div class="flex items-center gap-3 mb-3">
+                    <div class="p-2 bg-emerald-400/30 rounded-xl border border-emerald-400/50">
+                        <span class="text-xl">🌿</span>
+                    </div>
+                    <h3 class="text-xs font-black text-yellow-300 uppercase tracking-widest drop-shadow-sm">Target Utama Misi</h3>
+                </div>
+                <p class="text-3xl font-black text-white drop-shadow-md">-306.000 <span class="text-sm font-bold text-blue-100">Ton CO₂</span></p>
+                <p class="text-xs text-blue-100 mt-2 font-medium">Penyelamatan kualitas udara melalui elektrifikasi massal.</p>
+            </div>
+
+            <!-- PROGRESS BAR -->
+            <div id="progress-section" class="mt-auto relative z-10 bg-black/20 p-5 rounded-2xl border border-white/20 backdrop-blur-md hidden fade-in shadow-lg">
+                <p class="text-xs text-yellow-400 font-black mb-3 uppercase tracking-widest drop-shadow-sm">Progress Misi</p>
+                <div class="w-full bg-blue-900/50 rounded-full h-4 mb-2 shadow-inner p-1">
+                    <div id="progress-bar" class="h-full rounded-full bg-gradient-to-r from-yellow-300 to-yellow-400 transition-all duration-700 ease-out shadow-sm" style="width: 0%"></div>
+                </div>
+                <p class="text-xs text-white text-right font-black tracking-wider">Tahap <span id="stage-text" class="text-xl">0</span> / <span id="total-stages">5</span></p>
+            </div>
+        </div>
+
+        <!-- Sisi Kanan (Area Interaktif Game) -->
+        <div class="w-full md:w-2/3 p-6 md:p-10 relative flex flex-col bg-white" id="app-container">
+            <!-- Konten JS dimuat di sini -->
+        </div>
+
+    </div>
+
+    <!-- GLOBAL MODAL CONTAINER -->
+    <div id="global-modal" class="modal-overlay hidden">
+        <div id="modal-content" class="bg-white p-8 rounded-3xl shadow-2xl max-w-sm w-full border-4 border-blue-100 flex flex-col transform transition-all pop-in relative">
+            <!-- Isi modal di-inject via JS -->
+        </div>
+    </div>
+
+    <script>
+        let currentStage = 0;
+        let ttsHintUsed = false;
+
+        // --- DATA CROSSWORD 10x10 ---
+        const cwGridData = [
+            { id: '1-4', ans: 'B', num: 1 }, { id: '1-5', ans: 'U' }, { id: '1-6', ans: 'S' },
+            { id: '2-4', ans: 'A' }, { id: '2-2', ans: 'M', num: 2 },
+            { id: '3-1', ans: 'H', num: 3 }, { id: '3-2', ans: 'A' }, { id: '3-3', ans: 'L' }, { id: '3-4', ans: 'T' }, { id: '3-5', ans: 'E' },
+            { id: '4-4', ans: 'E', num: 4 }, { id: '4-5', ans: 'M' }, { id: '4-6', ans: 'I' }, { id: '4-7', ans: 'S' }, { id: '4-8', ans: 'I' }, { id: '4-2', ans: 'S' },
+            { id: '5-4', ans: 'R' }, { id: '5-2', ans: 'T' },
+            { id: '6-4', ans: 'A' }, { id: '6-2', ans: 'R' },
+            { id: '7-4', ans: 'I' }, { id: '7-2', ans: 'A' },
+            { id: '8-2', ans: 'N' }
+        ];
+
+        // --- DATA WORD SEARCH 10x10 ---
+        const wsGrid = [
+            ['Q','M','E','B','I','D','A','N','G','Z'], 
+            ['W','R','T','Y','P','H','V','C','X','Z'],
+            ['Z','F','K','L','M','P','W','Q','X','L'], 
+            ['V','E','R','T','Y','H','N','C','Z','I'], 
+            ['X','E','P','J','E','J','A','K','U','S'], 
+            ['Z','D','X','C','V','B','N','M','W','T'], 
+            ['Q','E','R','T','Y','U','P','H','V','R'], 
+            ['W','R','Z','X','C','V','B','N','M','I'], 
+            ['P','H','E','M','I','S','I','Q','W','K'], 
+            ['Z','X','C','V','B','N','M','L','K','J']
+        ];
+        const wsTargets = [
+            '0-1','0-2','0-3','0-4','0-5','0-6','0-7','0-8', // MEBIDANG
+            '2-1','3-1','4-1','5-1','6-1','7-1',             // FEEDER
+            '4-3','4-4','4-5','4-6','4-7','4-8',             // JEJAKU
+            '8-2','8-3','8-4','8-5','8-6',                   // EMISI
+            '2-9','3-9','4-9','5-9','6-9','7-9','8-9'        // LISTRIK
+        ];
+        let wsSelected = [];
+
+        // --- DATA MAZE DINAMIS (DFS Generator) ---
+        let mazeGridData = [];
+        let playerPos = { r: 9, c: 0 };
+        
+        function initMaze() {
+            mazeGridData = [];
+            for (let r = 0; r < 10; r++) {
+                let row = [];
+                for (let c = 0; c < 10; c++) {
+                    row.push({ t: true, r: true, b: true, l: true, visited: false });
+                }
+                mazeGridData.push(row);
+            }
+            
+            let stack = [];
+            let startR = 9, startC = 0;
+            mazeGridData[startR][startC].visited = true;
+            stack.push({r: startR, c: startC});
+            
+            while (stack.length > 0) {
+                let curr = stack[stack.length - 1];
+                let neighbors = [];
+                
+                if (curr.r > 0 && !mazeGridData[curr.r - 1][curr.c].visited) neighbors.push({r: curr.r - 1, c: curr.c, dir: 't'});
+                if (curr.r < 9 && !mazeGridData[curr.r + 1][curr.c].visited) neighbors.push({r: curr.r + 1, c: curr.c, dir: 'b'});
+                if (curr.c > 0 && !mazeGridData[curr.r][curr.c - 1].visited) neighbors.push({r: curr.r, c: curr.c - 1, dir: 'l'});
+                if (curr.c < 9 && !mazeGridData[curr.r][curr.c + 1].visited) neighbors.push({r: curr.r, c: curr.c + 1, dir: 'r'});
+                
+                if (neighbors.length > 0) {
+                    let next = neighbors[Math.floor(Math.random() * neighbors.length)];
+                    
+                    if (next.dir === 't') { mazeGridData[curr.r][curr.c].t = false; mazeGridData[next.r][next.c].b = false; }
+                    if (next.dir === 'b') { mazeGridData[curr.r][curr.c].b = false; mazeGridData[next.r][next.c].t = false; }
+                    if (next.dir === 'l') { mazeGridData[curr.r][curr.c].l = false; mazeGridData[next.r][next.c].r = false; }
+                    if (next.dir === 'r') { mazeGridData[curr.r][curr.c].r = false; mazeGridData[next.r][next.c].l = false; }
+                    
+                    mazeGridData[next.r][next.c].visited = true;
+                    stack.push({r: next.r, c: next.c});
+                } else {
+                    stack.pop();
+                }
+            }
+        }
+
+        // --- SKENARIO STAGES ---
+        const stages = [
+            {
+                type: "intro",
+                title: "Siap Bermain & Belajar? 🎮",
+                desc: "Halo! Ini adalah permainan interaktif seru yang diadaptasi dari laporan investigasi jurnalisme terkait proyek <strong>BRT Mebidang</strong>. Uji pemahamanmu tentang dilema transportasi dan tata kota Medan!",
+                btn: "Mulai Sekarang 🚀"
+            },
+            {
+                type: "crossword",
+                title: "Level 1: Teka-Teki Silang ✏️",
+                desc: "Lengkapi kotak putih di bawah ini berdasarkan istilah transportasi dan energi."
+            },
+            {
+                type: "quiz",
+                title: "Level 2: Kuis Kemacetan 🚦",
+                desc: "Berdasarkan riset TomTom Traffic Index yang disebutkan dalam laporan, berapa waktu yang dibutuhkan untuk menempuh jarak 10 kilometer di Kota Medan saat ini?[cite: 1]",
+                choices: [
+                    { text: "15 Menit 10 Detik", correct: false },
+                    { text: "32 Menit 3 Detik", correct: true },
+                    { text: "45 Menit 30 Detik", correct: false }
+                ],
+                explanation: "Yeay, Benar! Kemacetan ini adalah bukti nyata perlunya peralihan ke transportasi publik yang efisien."
+            },
+            {
+                type: "wordsearch",
+                title: "Level 3: Cari Kata 🔍",
+                desc: `Temukan 5 kata kunci yang berkaitan dengan liputan di dalam grid (Mendatar / Menurun).<br>
+                       <ul class="list-disc pl-5 text-sm mt-3 font-bold text-blue-700 space-y-1">
+                           <li>Proyek transportasi andalan Medan. (8 huruf)</li>
+                           <li>Energi penggerak bus agar bebas polusi. (7 huruf)</li>
+                           <li>Gas buang kendaraan yang merusak udara. (5 huruf)</li>
+                           <li>Istilah angkutan pengumpan. (6 huruf)</li>
+                           <li>Aplikasi pengecek jejak karbon. (6 huruf)</li>
+                       </ul>`
+            },
+            {
+                type: "quiz",
+                title: "Level 4: Tanya Jawab Fasilitas 🏢",
+                desc: "Narasumber bernama Sulthon menyebutkan bahwa Jakarta memiliki integrasi transportasi yang sangat baik di kawasan TOD. Apa kepanjangan dari TOD?[cite: 1]",
+                choices: [
+                    { text: "Transit Oriented Development", correct: true },
+                    { text: "Traffic Optimization Department", correct: false },
+                    { text: "Terminal Operations Design", correct: false }
+                ],
+                explanation: "Tepat Sekali! TOD (Transit Oriented Development) adalah kawasan yang terintegrasi dengan berbagai moda transportasi."
+            },
+            {
+                type: "maze",
+                title: "Level 5: Menembus Labirin Lalin 🧩",
+                desc: "Tanpa jalur khusus (*on-corridor*), bus akan terjebak macet. Gunakan tombol arah untuk memandu Bus (🚌) mencari jalan keluar (🚏)!"
+            }
+        ];
+
+        const appContainer = document.getElementById('app-container');
+        const progressSection = document.getElementById('progress-section');
+        const missionTargetCard = document.getElementById('mission-target-card');
+        const progressBar = document.getElementById('progress-bar');
+        const stageText = document.getElementById('stage-text');
+        
+        const totalGameStages = stages.length - 1;
+
+        // --- SISTEM MODAL (POP-UP TENGAH) ---
+        function showModal(contentHtml) {
+            const modal = document.getElementById('global-modal');
+            const content = document.getElementById('modal-content');
+            content.innerHTML = contentHtml;
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('global-modal').classList.add('hidden');
+        }
+
+        function showMessage(title, text, isSuccess = true, callback = null) {
+            const icon = isSuccess ? '🌟' : '😅';
+            const color = isSuccess ? 'text-blue-600' : 'text-rose-500';
+            const btnColor = isSuccess ? 'bg-blue-600 hover:bg-blue-700' : 'bg-rose-500 hover:bg-rose-600';
+            const btnShadow = isSuccess ? 'shadow-blue-500/50' : 'shadow-rose-500/50';
+            
+            if(callback) window.tempModalCallback = () => { closeModal(); callback(); };
+            else window.tempModalCallback = closeModal;
+
+            const html = `
+                <div class="text-center mb-6">
+                    <span class="text-6xl drop-shadow-md">${icon}</span>
+                    <h4 class="text-2xl font-black mt-4 ${color}">${title}</h4>
+                    <p class="text-slate-600 mt-3 text-[1.1rem] leading-relaxed font-medium">${text}</p>
+                </div>
+                <button onclick="window.tempModalCallback()" class="w-full ${btnColor} text-white font-black py-4 px-6 rounded-2xl transition-all shadow-lg ${btnShadow} text-lg transform active:scale-95">
+                    Lanjutkan
+                </button>
+            `;
+            showModal(html);
+        }
+
+        function updateUI() {
+            if (currentStage > 0) {
+                missionTargetCard.classList.add('hidden');
+                progressSection.classList.remove('hidden');
+                
+                let completedStages = currentStage - 1;
+                const progress = (completedStages / totalGameStages) * 100;
+                progressBar.style.width = `${progress}%`;
+                stageText.innerText = completedStages;
+                document.getElementById('total-stages').innerText = totalGameStages;
+            } else {
+                missionTargetCard.classList.remove('hidden');
+                progressSection.classList.add('hidden');
+            }
+        }
+
+        function renderStage() {
+            updateUI();
+            appContainer.innerHTML = ''; 
+            
+            if (currentStage >= stages.length) {
+                renderCongrats();
+                return;
+            }
+
+            const stageData = stages[currentStage];
+            let contentHtml = '';
+
+            if (stageData.type === "intro") {
+                contentHtml = `<div class="slide-up flex-grow flex flex-col h-full mt-2">
+                    <h2 class="text-4xl font-black text-slate-800 mb-4 tracking-tight">${stageData.title}</h2>
+                    <p class="text-slate-600 mb-6 leading-relaxed text-xl font-medium">${stageData.desc}</p>
+                    
+                    <div class="w-full h-56 md:h-72 mb-8 mt-2 p-2 bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.08)] border-2 border-blue-50 transform rotate-1 hover:rotate-0 transition-transform duration-300">
+                        <img src="./brt.jpeg" alt="Armada Bus Listrik Mebidang" class="w-full h-full object-cover rounded-2xl">
+                    </div>
+
+                    <div class="mt-auto flex justify-center pb-2">
+                        <button onclick="nextStage()" class="bg-blue-600 hover:bg-blue-700 text-white font-black text-xl py-5 px-12 rounded-[2rem] shadow-[0_10px_25px_rgba(37,99,235,0.4)] transition-all transform hover:-translate-y-1 active:translate-y-1">
+                            ${stageData.btn}
+                        </button>
+                    </div>
+                </div>`;
+            } else {
+                contentHtml = `<div class="slide-up flex-grow flex flex-col relative">
+                    <h2 class="text-3xl font-black text-slate-800 mb-2">${stageData.title}</h2>
+                    <p class="text-slate-600 mb-6 leading-relaxed text-lg font-medium">${stageData.desc}</p>`;
+
+                if (stageData.type === "crossword") {
+                    contentHtml += `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                            <div class="bg-blue-50 p-4 rounded-2xl border-2 border-blue-100">
+                                <h4 class="font-bold text-blue-800 mb-1">Mendatar:</h4>
+                                <ol class="list-decimal pl-4 text-sm text-blue-900 space-y-1 font-semibold">
+                                    <li>(1) Kendaraan massal Listrik.</li>
+                                    <li>(3) Tempat tunggu penumpang.</li>
+                                    <li>(4) Gas buang emisi.</li>
+                                </ol>
+                            </div>
+                            <div class="bg-indigo-50 p-4 rounded-2xl border-2 border-indigo-100">
+                                <h4 class="font-bold text-indigo-800 mb-1">Menurun:</h4>
+                                <ol class="list-decimal pl-4 text-sm text-indigo-900 space-y-1 font-semibold">
+                                    <li>(1) Sumber daya penggerak bus.</li>
+                                    <li>(2) Dokumen proyek World Bank.</li>
+                                </ol>
+                            </div>
+                        </div>
+                        
+                        <div class="cw-container mb-6">`;
+                    
+                    for(let r=0; r<10; r++) {
+                        for(let c=0; c<10; c++) {
+                            const cellId = `${r}-${c}`;
+                            const cellData = cwGridData.find(d => d.id === cellId);
+                            
+                            if(cellData) {
+                                let numLabel = cellData.num ? `<span class="cw-num">${cellData.num}</span>` : '';
+                                contentHtml += `
+                                    <div class="cw-cell">
+                                        ${numLabel}
+                                        <input id="cw-${cellId}" type="text" maxlength="1" class="cw-input" oninput="this.value = this.value.toUpperCase()">
+                                    </div>`;
+                            } else {
+                                contentHtml += `<div class="cw-empty"></div>`;
+                            }
+                        }
+                    }
+                    
+                    let hintBtnStyle = ttsHintUsed ? `bg-slate-100 text-slate-400 cursor-not-allowed border-slate-200` : `bg-amber-100 hover:bg-amber-200 text-amber-700 border border-amber-200`;
+                    let hintBtnText = ttsHintUsed ? `Hint Terpakai` : `💡 Bantuan (1x)`;
+
+                    contentHtml += `</div>
+                        <div class="flex gap-3 mt-auto">
+                            <button id="hint-btn" onclick="openHintModal()" class="w-1/3 font-black py-3 rounded-2xl transition-all text-sm md:text-base border-b-4 ${hintBtnStyle}" ${ttsHintUsed ? 'disabled' : ''}>
+                                ${hintBtnText}
+                            </button>
+                            <button onclick="checkCrossword()" class="w-2/3 bg-blue-600 hover:bg-blue-700 border-b-4 border-blue-800 text-white font-black py-3 rounded-2xl shadow-sm transition-all active:translate-y-1 active:border-b-0 text-lg">
+                                Cek Jawaban
+                            </button>
+                        </div>`;
+                }
+                else if (stageData.type === "quiz") {
+                    stageData.choices.forEach((choice, index) => {
+                        contentHtml += `
+                            <button onclick="handleQuiz(${index})" class="btn-choice w-full text-left p-5 rounded-2xl border-2 border-slate-200 bg-white hover:border-blue-400 hover:bg-blue-50 text-slate-700 font-bold mb-4 text-[1.1rem] group flex items-center">
+                                <span class="w-10 h-10 rounded-xl bg-slate-100 text-slate-500 font-black group-hover:bg-blue-500 group-hover:text-white flex items-center justify-center mr-4 transition-colors">
+                                    ${['A','B','C'][index]}
+                                </span>
+                                ${choice.text}
+                            </button>`;
+                    });
+                }
+                else if (stageData.type === "wordsearch") {
+                    wsSelected = []; 
+                    contentHtml += `<div class="ws-grid mb-6 mt-2">`;
+                    for (let r = 0; r < 10; r++) {
+                        for (let c = 0; c < 10; c++) {
+                            contentHtml += `<div id="ws-${r}-${c}" onclick="toggleWS(${r},${c})" class="ws-cell shadow-sm">${wsGrid[r][c]}</div>`;
+                        }
+                    }
+                    contentHtml += `</div>
+                        <div id="ws-error" class="hidden text-rose-600 text-center font-bold mb-4 bg-rose-50 p-3 rounded-xl border-2 border-rose-100 text-sm">
+                        </div>
+                        <button onclick="checkWordSearch()" class="mt-auto w-full bg-blue-600 hover:bg-blue-700 border-b-4 border-blue-800 active:translate-y-1 active:border-b-0 text-white font-black py-4 rounded-2xl transition-all text-xl">
+                            Verifikasi Kata
+                        </button>`;
+                }
+                else if (stageData.type === "maze") {
+                    contentHtml += `<div class="maze-grid mb-8 mt-2" id="maze-board"></div>
+                        <div class="grid grid-cols-3 gap-3 max-w-[200px] mx-auto mb-2">
+                            <div></div>
+                            <button onclick="moveMaze(-1, 0)" class="bg-blue-600 hover:bg-blue-500 border-b-4 border-blue-800 text-white p-3 rounded-2xl font-black text-2xl transition-all active:translate-y-1 active:border-b-0">↑</button>
+                            <div></div>
+                            <button onclick="moveMaze(0, -1)" class="bg-blue-600 hover:bg-blue-500 border-b-4 border-blue-800 text-white p-3 rounded-2xl font-black text-2xl transition-all active:translate-y-1 active:border-b-0">←</button>
+                            <button onclick="moveMaze(1, 0)" class="bg-blue-600 hover:bg-blue-500 border-b-4 border-blue-800 text-white p-3 rounded-2xl font-black text-2xl transition-all active:translate-y-1 active:border-b-0">↓</button>
+                            <button onclick="moveMaze(0, 1)" class="bg-blue-600 hover:bg-blue-500 border-b-4 border-blue-800 text-white p-3 rounded-2xl font-black text-2xl transition-all active:translate-y-1 active:border-b-0">→</button>
+                        </div>`;
+                }
+
+                contentHtml += `</div>`;
+            }
+            
+            appContainer.innerHTML = contentHtml;
+
+            if (stageData.type === "maze") {
+                playerPos = { r: 9, c: 0 }; 
+                initMaze(); 
+                drawMaze();
+            }
+        }
+
+        // --- LOGIKA HINT TTS ---
+        function openHintModal() {
+            if(ttsHintUsed) return;
+            const html = `
+                <div class="text-center mb-4">
+                    <span class="text-5xl">💡</span>
+                    <h4 class="text-2xl font-black mt-3 text-slate-800">Gunakan Bantuan</h4>
+                    <p class="text-sm text-slate-500 mt-1 font-medium">Pilih satu soal yang ingin langsung diisi jawabannya. Hanya 1 kali!</p>
+                </div>
+                <div class="space-y-3 mb-6">
+                    <button onclick="applyHint('m1')" class="btn-choice w-full text-left p-3 bg-white text-blue-700 border-2 border-blue-100 rounded-xl font-bold hover:bg-blue-50">Mendatar 1</button>
+                    <button onclick="applyHint('m3')" class="btn-choice w-full text-left p-3 bg-white text-blue-700 border-2 border-blue-100 rounded-xl font-bold hover:bg-blue-50">Mendatar 3</button>
+                    <button onclick="applyHint('m4')" class="btn-choice w-full text-left p-3 bg-white text-blue-700 border-2 border-blue-100 rounded-xl font-bold hover:bg-blue-50">Mendatar 4</button>
+                    <button onclick="applyHint('v1')" class="btn-choice w-full text-left p-3 bg-white text-indigo-700 border-2 border-indigo-100 rounded-xl font-bold hover:bg-indigo-50">Menurun 1</button>
+                    <button onclick="applyHint('v2')" class="btn-choice w-full text-left p-3 bg-white text-indigo-700 border-2 border-indigo-100 rounded-xl font-bold hover:bg-indigo-50">Menurun 2</button>
+                </div>
+                <button onclick="closeModal()" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-4 rounded-2xl transition-colors">Batal</button>
+            `;
+            showModal(html);
+        }
+
+        function applyHint(wordKey) {
+            const cwHintWords = {
+                'm1': ['1-4', '1-5', '1-6'],
+                'm3': ['3-1', '3-2', '3-3', '3-4', '3-5'],
+                'm4': ['4-4', '4-5', '4-6', '4-7', '4-8'],
+                'v1': ['1-4', '2-4', '3-4', '4-4', '5-4', '6-4', '7-4'],
+                'v2': ['2-2', '3-2', '4-2', '5-2', '6-2', '7-2', '8-2']
+            };
+
+            const cellsToFill = cwHintWords[wordKey];
+            cellsToFill.forEach(id => {
+                const cellData = cwGridData.find(d => d.id === id);
+                const inputEl = document.getElementById(`cw-${id}`);
+                if(inputEl && cellData) {
+                    inputEl.value = cellData.ans;
+                    inputEl.classList.add('bg-amber-100', 'text-amber-700', 'border-2', 'border-amber-400'); 
+                }
+            });
+
+            ttsHintUsed = true;
+            closeModal();
+            
+            const hintBtn = document.getElementById('hint-btn');
+            if(hintBtn) {
+                hintBtn.disabled = true;
+                hintBtn.innerText = "Hint Terpakai";
+                hintBtn.className = "w-1/3 font-black py-3 rounded-2xl transition-colors text-sm md:text-base border-b-4 bg-slate-100 text-slate-400 cursor-not-allowed border-slate-200";
+            }
+        }
+
+        // --- LOGIKA TTS ---
+        function checkCrossword() {
+            let isCorrect = true;
+            cwGridData.forEach(data => {
+                const inputEl = document.getElementById(`cw-${data.id}`);
+                if (!inputEl || inputEl.value.trim().toUpperCase() !== data.ans) {
+                    isCorrect = false;
+                }
+            });
+
+            if (isCorrect) {
+                showMessage("Luar Biasa!", "Semua teka-teki silang terpecahkan dengan benar.", true, nextStage);
+            } else {
+                showMessage("Ups, Kurang Tepat!", "Ada kotak yang masih kosong atau salah huruf nih. Yuk teliti lagi!", false);
+            }
+        }
+
+        // --- LOGIKA QUIZ ---
+        function handleQuiz(index) {
+            const isCorrect = stages[currentStage].choices[index].correct;
+            if (isCorrect) {
+                showMessage("Tepat Sekali!", stages[currentStage].explanation, true, nextStage);
+            } else {
+                showMessage("Jawaban Salah", "Coba ingat kembali laporan investigasinya, ya!", false);
+            }
+        }
+
+        // --- LOGIKA WORD SEARCH ---
+        function toggleWS(r, c) {
+            const id = `${r}-${c}`;
+            const el = document.getElementById(`ws-${id}`);
+            if (wsSelected.includes(id)) {
+                wsSelected = wsSelected.filter(i => i !== id);
+                el.classList.remove('selected');
+            } else {
+                wsSelected.push(id);
+                el.classList.add('selected');
+            }
+        }
+        
+        function checkWordSearch() {
+            const totalRequired = wsTargets.length;
+            const totalSelected = wsSelected.length;
+            
+            let allTargetsSelected = wsTargets.every(t => wsSelected.includes(t));
+            let noExtraSelected = totalSelected === totalRequired;
+            
+            if (allTargetsSelected && noExtraSelected) {
+                document.getElementById('ws-error').classList.add('hidden');
+                showMessage("Hebat Banget!", "Ke-5 kata kunci telah ditemukan dengan tepat.", true, nextStage);
+            } else {
+                const errorBox = document.getElementById('ws-error');
+                errorBox.classList.remove('hidden');
+                errorBox.innerHTML = `❌ Baru terpilih <strong>${totalSelected}</strong> huruf dari total <strong>${totalRequired}</strong> huruf yang dibutuhkan.`;
+            }
+        }
+
+        // --- LOGIKA MAZE (DFS Generator) ---
+        function drawMaze() {
+            const board = document.getElementById('maze-board');
+            board.innerHTML = '';
+            for (let r = 0; r < 10; r++) {
+                for (let c = 0; c < 10; c++) {
+                    let cellClass = "maze-cell";
+                    let icon = "";
+                    
+                    if(mazeGridData[r][c].t) cellClass += " wall-top";
+                    if(mazeGridData[r][c].r) cellClass += " wall-right";
+                    if(mazeGridData[r][c].b) cellClass += " wall-bottom";
+                    if(mazeGridData[r][c].l) cellClass += " wall-left";
+
+                    if (r === 9 && c === 0) cellClass += " maze-start";
+                    if (r === 0 && c === 9) { cellClass += " maze-end"; icon = "🚏"; }
+                    
+                    if (r === playerPos.r && c === playerPos.c) {
+                        icon = "🚌";
+                    }
+                    
+                    board.innerHTML += `<div class="${cellClass}">${icon}</div>`;
+                }
+            }
+        }
+
+        function moveMaze(dr, dc) {
+            const r = playerPos.r;
+            const c = playerPos.c;
+            let canMove = false;
+
+            if (dr === -1 && dc === 0 && !mazeGridData[r][c].t) canMove = true;
+            else if (dr === 1 && dc === 0 && !mazeGridData[r][c].b) canMove = true;
+            else if (dr === 0 && dc === -1 && !mazeGridData[r][c].l) canMove = true;
+            else if (dr === 0 && dc === 1 && !mazeGridData[r][c].r) canMove = true;
+
+            if (canMove) {
+                playerPos.r += dr;
+                playerPos.c += dc;
+                drawMaze();
+                
+                if (playerPos.r === 0 && playerPos.c === 9) {
+                    setTimeout(() => {
+                        showMessage("Misi Sukses!", "Bus berhasil menembus kemacetan dan tiba di halte tepat waktu berkat jalur khusus.", true, () => {
+                            nextStage();
+                            progressSection.classList.remove('hidden');
+                            progressBar.style.width = `100%`;
+                            stageText.innerText = totalGameStages;
+                        });
+                    }, 150);
+                }
+            }
+        }
+
+        // --- NAVIGATION & ENDING ---
+        function nextStage() {
+            currentStage++;
+            renderStage();
+        }
+
+        function renderCongrats() {
+            const html = `
+                <div class="text-center mb-6">
+                    <div class="text-[5rem] mb-4 animate-bounce">🎉</div>
+                    <h3 class="text-4xl font-black text-blue-600 mb-4">Investigasi Selesai!</h3>
+                    <p class="text-slate-600 leading-relaxed text-lg px-2 font-medium">
+                        Selamat! Anda telah menguasai seluruh fakta proyek BRT Mebidang. Tantangan fisik, ekonomi, dan integrasi menjadi kunci dekarbonisasi sejati.
+                    </p>
+                </div>
+                <button onclick="startGame()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-2xl shadow-lg transition-transform transform active:scale-95 text-xl">
+                    Mainkan Ulang Misi
+                </button>
+            `;
+            showModal(html);
+        }
+
+        function startGame() {
+            currentStage = 0;
+            ttsHintUsed = false;
+            closeModal();
+            renderStage();
+        }
+
+        // Start
+        renderStage();
+    </script>
+</body>
+</html>
